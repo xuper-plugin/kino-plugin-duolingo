@@ -105,8 +105,10 @@ const sectionKey = (course, index) => `sec:${course.key}:${index}`;
 export const savedSection = (course, index) => read(sectionKey(course, index));
 export async function loadSection(course, index) {
   const acc = await account(course);
-  const id = await sectionId(acc, course, index);
-  const section = compact(await callJson("sección", `${API}/2023-05-23/users/${acc.userId}/courses/${course.courseId}/sections/${id}`, { acc, params: { fromLanguage: course.from } }));
+  const get = async () => callJson("sección", `${API}/2023-05-23/users/${acc.userId}/courses/${course.courseId}/sections/${await sectionId(acc, course, index)}`, { acc, params: { fromLanguage: course.from } });
+  // Justo después de guardar, el servidor a veces contesta 400: se pide otra vez, con los ids frescos.
+  const raw = await get().catch((e) => { kino.log.warn("sección, otro intento: " + e.message); kino.storage.remove("ids:" + course.key); return get(); });
+  const section = compact(raw);
   write(sectionKey(course, index), section);
   return section;
 }

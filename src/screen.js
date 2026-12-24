@@ -12,19 +12,18 @@ export async function screen({ state = {} } = {}) {
     type: "Scaffold", key: "root",
     ...(root ? {} : { onBack: { event: quiz ? "leave" : "back" } }),
     appBar: {
-      type: "AppBar", key: "bar", mergeWithKinoBar: true, dense: true, divider: false, title: quiz ? quizTitle(f) : f.title,
+      type: "AppBar", key: "bar", mergeWithKinoBar: true, dense: true, divider: false, backgroundColor: "onPrimary", /* onAccent del tema = su fondo: la cabecera se funde con la pantalla */ title: quiz ? quizTitle(f) : f.title,
       leading: root ? { type: "IconButton", key: "lead", icon: "close", labelText: "Cerrar", onPressed: { go: { close: true } } }
         : { type: "IconButton", key: "lead", icon: quiz ? "close" : "arrow_back", labelText: quiz ? "Salir de la lección" : "Atrás", onPressed: { event: quiz ? "leave" : "back" } },
     },
     body: { type: "Column", key: "body", fill: true, children: [...(VIEWS[f.v] || coursesView)(f), { type: "video", key: "voice", source: state.say ? { ref: state.say } : null, width: 16, height: 16, opacity: 0 }] },
-    ...(state.say ? { every: { ms: 2000, event: "hush" } } : {}),
+    ...(state.then ? { every: { ms: 1500, event: "then" } } : {}),
   };
 }
 
-// La voz: el reproductor incrustado de Kino suena al cambiarle la fuente. Como espera una imagen, a los 10 s da el audio por fallido
-// y lo repetiría: "hush" lo apaga antes. El #n hace sonar de nuevo la misma palabra.
-const HUSH_MS = 7500;
-const voice = (url) => ({ say: url ? `${url}#${Date.now()}` : null, saidAt: Date.now() });
+// La voz: el reproductor incrustado de Kino suena al cambiarle la fuente. El #n hace sonar de nuevo la misma palabra.
+// "then" es lo que suena después (el efecto de acierto y luego la frase): Kino no avisa cuando termina un audio, así que va por tiempo.
+const voice = (url, then) => ({ say: url ? `${url}#${Date.now()}` : null, then: then || null });
 
 const quizFrame = (title, items, extra) => ({ v: "quiz", title, items, queue: items.map((_, i) => i), total: items.length, passed: 0, results: {}, step: 0, start: Date.now(), ...clean(), ...extra });
 const clean = () => ({ phase: "ask", sel: null, built: [], matched: [], half: null, missed: false, ok: false });
@@ -36,7 +35,7 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
   const push = (frame) => { nav.push(frame); return heard(frame, answer()); };
   try {
     switch (name) {
-      case "hush": return state.say && Date.now() - (state.saidAt || 0) >= HUSH_MS ? { state: { say: null } } : null;
+      case "then": return state.then ? { state: voice(state.then) } : null;
       case "say": return { state: voice(v) };
       case "back": case "quit": if (nav.length > 1) nav.pop(); await refresh(nav); return { state: { nav, ...voice(null) } };
       case "leave": return { dialog: { title: "¿Salir de la lección?", body: "Si sales ahora, pierdes el avance de esta lección.", buttons: [{ label: "Seguir aquí", variant: "primary" }, { label: "Salir", event: "quit", variant: "text" }] } };
@@ -67,7 +66,7 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
         const item = f.items[f.queue[0]];
         if (item.kind === "choice" ? f.sel == null : !f.built.length) return { toast: "Elige una respuesta primero" };
         f.ok = isRight(item, f); f.phase = "checked";
-        return speak(save(), item.kind === "choice" ? item.options[item.ok].a : item.audio);
+        return speak(save(), f.ok ? "sfx:ok" : "sfx:bad", item.kind === "choice" ? item.options[item.ok].a || item.audio : item.audio);
       }
       case "next": {
         const i = f.queue[0], rest = f.queue.slice(1);
@@ -90,9 +89,9 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
   }
 }
 
-const speak = (out, url) => { if (url) Object.assign(out.state, voice(url)); return out; };
+const speak = (out, url, then) => { if (url) Object.assign(out.state, voice(url, then)); return out; };
 // Al llegar a un ejercicio con audio suena solo; al cambiar de pantalla se corta lo que sonaba.
-const heard = (f, out) => { Object.assign(out.state, voice(f.v === "quiz" ? f.items[f.queue[0]].audio : null)); return out; };
+const heard = (f, out) => { Object.assign(out.state, voice(f.v === "quiz" ? f.items[f.queue[0]].audio : f.v === "done" ? "sfx:done" : null)); return out; };
 const unitOf = (f, ui) => savedSection(courseByKey(f.key), f.index).units[ui];
 
 // Al volver al curso se refrescan EXP, racha y unidades completas; si falla, queda lo que ya se veía.
@@ -108,7 +107,7 @@ async function openNode(f, v, force, push) {
     if (node.state !== "active") return { toast: "Este cofre se abre cuando llegues a él" };
     await openChest(course, node);
     await loadSection(course, f.index);
-    return { state: { chest: node.id }, toast: { text: "¡Cofre abierto! Tu camino sigue.", role: "success" } };
+    return { state: { chest: node.id, ...voice("sfx:chest") }, toast: { text: "¡Cofre abierto! Tu camino sigue.", role: "success" } };
   }
   if (!isOpen(node) && !force) return { dialog: { title, body: "Todavía no llegas a este nivel. Puedes practicarlo de una vez, pero no quedará marcado como hecho en tu camino.", buttons: [{ label: "Practicar ya", event: "force", arg: v, variant: "primary" }, { label: "Cerrar", variant: "text" }] } };
   const at = { key: f.key, index: f.index, ui, ni };
@@ -134,7 +133,7 @@ function storyLines(raw, course) {
     const c = line.content, names = line.characterNameMap || {}, who = line.type === "CHARACTER" ? names[course.from] || names[course.learning] || names.en || "" : "";
     if (who && !(who in tones)) tones[who] = Object.keys(tones).length;
     const words = (c.hintMap || []).map((h) => `${c.text.slice(h.rangeFrom, h.rangeTo + 1)} = ${(c.hints || [])[h.hintIndex]}`).filter((x) => !x.endsWith("undefined"));
-    return { text: c.text, title: line.type === "TITLE", who, tone: tones[who] || 0, audio: (c.audio && c.audio.url) || null, long: ((c.audio && c.audio.keypoints) || []).some((k) => k.audioStart > HUSH_MS - 500), hints: line.type === "CHARACTER" && words.length ? words.join(" · ").slice(0, 600) : null };
+    return { text: c.text, title: line.type === "TITLE", who, tone: tones[who] || 0, audio: (c.audio && c.audio.url) || null, hints: line.type === "CHARACTER" && words.length ? words.join(" · ").slice(0, 600) : null };
   });
 }
 
@@ -146,7 +145,7 @@ function pair(f, id, save) {
   f.half = null;
   if (a !== b) { f.missed = true; return save({ toast: "Esas dos no van juntas" }); }
   f.matched = [...f.matched, a];
-  if (f.matched.length === item.pairs.length) { f.ok = true; f.phase = "checked"; if (f.missed) f.results = { ...f.results, [f.queue[0]]: false }; }
+  if (f.matched.length === item.pairs.length) { f.ok = true; f.phase = "checked"; if (f.missed) f.results = { ...f.results, [f.queue[0]]: false }; return speak(save(), "sfx:ok"); }
   return sound(save());
 }
 

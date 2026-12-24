@@ -8,14 +8,15 @@ No es de Duolingo ni tiene relación con Duolingo. No desbloquea funciones de pa
 - Cada curso usa una cuenta anónima gratuita que se crea al abrirlo y queda guardada solo en ese dispositivo. Si se
   desinstala el plugin, ese avance se pierde.
 - Al terminar una lección, el resultado (según tu primer intento en cada ejercicio) se guarda en esa cuenta.
-- Las palabras y frases suenan al tocarlas, sin salir de la lección. Los tramos largos de la radio y de los cuentos los abre el
-  reproductor de Kino. Las preguntas de radio con imágenes se saltan: vienen en SVG y Kino no lo dibuja.
+- Las palabras, frases y programas de radio suenan en la misma pantalla. Los sonidos de acierto, error, final y cofre son
+  propios (carpeta `sfx/`), no de Duolingo. Las preguntas de radio con imágenes se saltan: vienen en SVG y Kino no lo dibuja.
 - Pide Kino 0.9.95 o más nuevo.
 
 ## Desarrollo
 
     npm install
     npm run art        # vuelve a dibujar src/art.js e icon.png
+    npm run sfx        # vuelve a crear los sonidos de sfx/ (pide ffmpeg)
     npm test
     npm run validate
     npm run push                # instala el plugin en el dispositivo conectado por adb (Kino en modo desarrollador)

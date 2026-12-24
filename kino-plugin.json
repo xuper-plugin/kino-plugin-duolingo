@@ -1,7 +1,7 @@
 {
   "id": "duolingo",
   "name": "Duolingo (no oficial)",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "apiVersion": 36,
   "entry": "plugin.js",
   "icon": "icon.png",
@@ -23,11 +23,13 @@
     "stories.duolingo.com",
     "stories-cdn.duolingo.com",
     "d1btvuu4dwu627.cloudfront.net",
-    "d1vq87e9lcf771.cloudfront.net"
+    "d1vq87e9lcf771.cloudfront.net",
+    "dyvwhs7jlfw68.cloudfront.net",
+    "raw.githubusercontent.com"
   ],
   "theme": {
     "accent": "#58CC02",
-    "onAccent": "#10240A",
+    "onAccent": "#131F24",
     "background": "#131F24",
     "surface": "#263A44",
     "highlight": "#F5F5F5"
@@ -48,6 +50,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "bc22b6b43f1d676cbb2b2f9cc66524aa2e0b5be1cc7b5e00ec8b79e5724d348508d10329d43868528db8ccd4d0287f76fb0dddb38717f0c7612992b2596bb600"
+    "value": "1c5041c7b5036740a74a1d73620e168ab6307092d9c6da87a57334bd35c1bb2a17344d605230c414a31ac20390afc6b786a9d74440ef52878be9af7610b91f0e"
   }
 }

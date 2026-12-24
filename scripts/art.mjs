@@ -22,9 +22,10 @@ const level = (icon, top, side, ink, shine = 0.35) => `<ellipse cx="60" cy="67" 
 <path d="M22 46a42 36 0 0 1 32-24" fill="none" stroke="#fff" stroke-opacity="${shine}" stroke-width="7" stroke-linecap="round"/>${glyph(icon, 33, 29, 2.25, ink, { fill: icon === "star" ? ink : "none" })}`;
 for (const [type, [icon, top, side]] of Object.entries(LEVELS)) {
   add(type, svg(120, 120, level(icon, top, side, "#fff")), 132);
-  add(type + "_on", svg(152, 152, `<circle cx="76" cy="76" r="70" fill="none" stroke="#37464F" stroke-width="9"/><path d="M76 6a70 70 0 0 1 70 70" fill="none" stroke="${top}" stroke-width="9" stroke-linecap="round"/><g transform="translate(16 14)">${level(icon, top, side, "#fff")}</g>`), 176);
+  add(type + "_on", svg(152, 152, `<circle cx="76" cy="76" r="70" fill="none" stroke="${top}" stroke-width="8" stroke-opacity=".55"/><g transform="translate(16 14)">${level(icon, top, side, "#fff")}</g>`), 176);
   add(type + "_off", svg(120, 120, level(icon, "#37464F", "#2A363D", "#5E717B", 0.08)), 132);
 }
+add("radio", svg(120, 120, level("headphones", "#1CB0F6", "#1899D6", "#fff")), 420);
 add("done", svg(120, 120, level("check", "#FFC800", "#D9A400", "#fff")), 132);
 
 /* ---------- botones cuadrados ---------- */

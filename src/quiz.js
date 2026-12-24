@@ -26,7 +26,8 @@ function match(pairs, extra) {
   if (list.length < 2) return null;
   return { kind: "match", pairs: list, left: order(list.map((p) => p[0])), right: order(list.map((p) => p[1])), ...extra };
 }
-const blanks = (tokens) => (tokens || []).map((t) => (t.isBlank ? "____" : t.text)).join("");
+const blanks = (tokens) => (tokens || []).map((t) => (t.isBlank ? "____" : t.text)).join("").replace(/(____)+/g, "____");
+const means = (c) => (c.solutionTranslation ? `«${c.solutionTranslation}»` : "");
 
 export function fromChallenge(ch, src) {
   const options = (ch.choices || []).map((c, i) => ({ t: textOf(c), a: (c && c.tts) || (ch.options && ch.options[i] && ch.options[i].tts) || null }));
@@ -39,9 +40,9 @@ export function fromChallenge(ch, src) {
     case "listenTap":
       return bank(options, [ch.prompt, (ch.correctTokens || []).join(" ")], { src, q: "", audio: ch.tts, slow: ch.slowTts || null, listen: true, lead: "Escucha y arma lo que oyes", sub: ch.solutionTranslation || "" });
     case "gapFill": case "form":
-      return choice(options, ch.correctIndex, { src, audio: null, q: ch.displayTokens ? blanks(ch.displayTokens) : (ch.promptPieces || []).join("____"), sub: ch.solutionTranslation || "", lead: "Completa la oración" });
+      return choice(options, ch.correctIndex, { src, audio: null, q: ch.displayTokens ? blanks(ch.displayTokens) : (ch.promptPieces || []).join("____"), sub: means(ch), lead: "Completa la oración" });
     case "dialogue":
-      return choice(options, ch.correctIndex, { src, audio: null, q: (ch.dialogue || []).map((d) => blanks(d.displayTokens)).filter(Boolean).map((t) => "— " + t).join("\n"), sub: ch.solutionTranslation || "", lead: "Completa la conversación" });
+      return choice(options, ch.correctIndex, { src, q: "", chat: (ch.dialogue || []).map((d) => ({ t: blanks(d.displayTokens), a: d.tts || null })).filter((l) => l.t), audio: null, sub: means(ch) && "Responde: " + means(ch), lead: "¿Qué contestas?" });
     case "readComprehension":
       return choice(options, ch.correctIndex, { src, audio: ch.tts || null, q: ch.passage || "", sub: ch.question || "", lead: "Lee y responde" });
     case "match":
@@ -75,7 +76,7 @@ export function fromStory(raw) {
 const orders = (list) => (list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.filter((_, k) => k !== i)).map((rest) => [x, ...rest])));
 export function fromRadio(elements) {
   return elements.map((e, src) => {
-    if (e.type === "audio") return { kind: "air", src, q: "", audio: null, show: e.audioUrl, secs: Math.round(e.durationMillis / 1000), listen: true, lead: { intro: "¡Empieza el programa!", outro: "Hasta la próxima" }[e.audioType] || "Sigue el programa" };
+    if (e.type === "audio") return { kind: "air", src, q: "", audio: e.audioUrl, secs: Math.round(e.durationMillis / 1000), listen: true, lead: { intro: "¡Empieza el programa!", outro: "Hasta la próxima" }[e.audioType] || "Sigue el programa" };
     const base = { src, q: e.prompt || "", audio: e.audioUrl || null }, plain = (list) => list.map((t) => ({ t, a: null }));
     switch (e.challengeType) {
       case "listenMatch": return match(e.pairs.map((p) => [p.learningWord, p.translation, p.tts]), { src, q: "", lead: "Vas a oír estas palabras" });

@@ -27,7 +27,7 @@ async function draw(name, frame) {
   const dropped = out.dropped || out.log || out.logs || [];
   assert.deepEqual(dropped, [], name);
   const json = JSON.stringify(out);
-  let nodes = 0; (function walk(o) { if (o && typeof o === "object") { if (typeof o.type === "string") nodes++; Object.values(o).forEach(walk); } })(tree);
+  let nodes = 0; (function walk(o) { if (o && typeof o === "object") { if (typeof o.type === "string") nodes++; assert.ok(!(o.type === "Image" && o.onTap), `${name}: Kino ignora onTap en una Image (${o.key})`); Object.values(o).forEach(walk); } })(tree);
   assert.ok(nodes < 600, `${name}: ${nodes} nodos`);
   return json;
 }
@@ -61,10 +61,39 @@ test("un nivel bloqueado avisa y un cofre no se abre", async () => {
   assert.ok((await screenEvent({ name: "level", arg: "0:1", state })).dialog);
   assert.match((await screenEvent({ name: "level", arg: "0:2", state })).toast, /cuando llegues/);
 });
-test("tocar una opción la elige y la pronuncia; el audio se apaga antes de que Kino lo repita", async () => {
+test("tocar una opción la elige y la pronuncia", async () => {
   const state = { nav: [...base, { ...quiz, queue: [0] }] }, a = await screenEvent({ name: "pick", arg: "1", state });
   assert.equal(a.state.nav.at(-1).sel, 1);
   assert.match(a.state.say, /^https:.*#\d+$/);
-  assert.equal(await screenEvent({ name: "hush", state: { ...state, ...a.state } }), null, "recién empezó a sonar");
-  assert.deepEqual(await screenEvent({ name: "hush", state: { ...state, ...a.state, saidAt: Date.now() - 8000 } }), { state: { say: null } });
+});
+test("en una conversación se ve dónde va tu respuesta y lo que elegiste", async () => {
+  const say = (text) => ({ displayTokens: [{ text, isBlank: false }] }), item = fromChallenge({ type: "dialogue", dialogue: [say("Coffee or tea?"), { displayTokens: [{ text: "Coffee", isBlank: true }, { text: "please", isBlank: true }] }], choices: ["Welcome.", "Coffee, please."], correctIndex: 1, solutionTranslation: "Un café, por favor." }, 0);
+  const frame = { ...quiz, items: [item], queue: [0] };
+  assert.match(await draw("diálogo", frame), /Elige tu respuesta abajo/);
+  const chosen = await draw("diálogo elegido", { ...frame, sel: 1 });
+  assert.ok(!/Elige tu respuesta abajo/.test(chosen) && chosen.split("Coffee, please.").length === 3);
+});
+test("al comprobar suena el acierto o el error y después la respuesta", async () => {
+  const at = (sel) => ({ nav: [...base, { ...quiz, queue: [0], sel }] }), good = await screenEvent({ name: "check", state: at(1) }), bad = await screenEvent({ name: "check", state: at(0) });
+  assert.match(good.state.say, /^sfx:ok#/);
+  assert.match(bad.state.say, /^sfx:bad#/);
+  assert.equal(good.state.then, audio);
+  const after = await screenEvent({ name: "then", state: { ...at(1), ...good.state } });
+  assert.ok(after.state.say.startsWith(audio + "#") && after.state.then === null);
+});
+test("las palabras se reparten en líneas sin perder ninguna", async () => {
+  const { lines } = await import("../src/views.js"), words = ["I", "am", "from", "Canada", "supercalifragilisticoespialidoso", "日本語", "yes"];
+  const got = lines(words, 200);
+  assert.deepEqual(got.flat(), words.map((_, i) => i));
+  assert.ok(got.length > 2 && got.every((l) => l.length));
+});
+test("si el camino falla una vez, se pide de nuevo", async () => {
+  const { loadSection, courseByKey } = await import("../src/api.js"), course = courseByKey("en_es"), before = { ...kino }, reply = (status, body) => ({ ok: status < 400, status, headers: {}, text: () => body, json: () => JSON.parse(body) });
+  store.set("acc:en_es", JSON.stringify({ userId: 1, jwt: "x" }));
+  let sections = 0;
+  kino.fetch = async (url) => (url.includes("x-999") ? reply(400, "Valid IDs are: [a-0, b-1]") : sections++ ? reply(200, JSON.stringify({ units: [{ unitIndex: 0, levels: [] }] })) : reply(400, "no"));
+  const saved = store.get("sec:en_es:0");
+  assert.equal((await loadSection(course, 0)).units.length, 1);
+  assert.equal(sections, 2);
+  store.set("sec:en_es:0", saved); Object.assign(kino, before);
 });

@@ -18,15 +18,24 @@ const frame = (key, children, extra) => ({ type: "Card", key, variant: "outlined
 const img = (key, name, size, alt = "", extra) => ({ type: "Image", key, url: ART[name], alt, aspect: "1:1", width: size, height: size, ...extra });
 const big = (key, labelText, onPressed, variant = "primary") => ({ type: "Button", key, variant, fill: true, labelText, onPressed });
 const heading = (key, value) => text(key, value, { style: "h4", bold: true });
-const say = (key, url, label = "Escuchar", name = "speaker") => img(key, name, 48, label, { onTap: { event: "say", arg: url } });
+// Una Image ignora onTap sin avisar: el toque va en la fila que la envuelve.
+const tapImage = (key, name, label, onTap) => ({ type: "Row", key, borderRadius: "medium", onTap, children: [img(key + "-i", name, 48, label)] });
+const say = (key, url, label = "Escuchar", name = "speaker") => tapImage(key, name, label, { event: "say", arg: url });
 
-// Un audio de más de 7 s no cabe en la voz de la pantalla (ver screen.js): lo abre el reproductor de música de Kino.
-const playLong = (ref, id, title) => ({ go: { play: { ref, kind: "music", id, title: title.slice(0, 80) } } });
+// Una línea de conversación: lo ajeno a la izquierda, lo propio a la derecha y en verde. "on" la marca como elegida.
+const chatRow = (key, mine, who, children, { on, ...extra } = {}) => {
+  const tone = mine ? "primaryContainer" : "surface", said = box(key + "-c", children, {
+    gap: 4, maxWidth: 240, padding: { x: 16, y: 12 }, background: tone, border: { width: 2, color: on ? "primary" : tone },
+    borderRadius: { topStart: mine ? "large" : "small", topEnd: mine ? "small" : "large", bottomStart: "large", bottomEnd: "large" }, ...extra,
+  });
+  return { type: "Row", key, fill: true, crossAxisAlignment: "start", mainAxisAlignment: mine ? "end" : "start", gap: 8, children: mine ? [said, who] : [who, said] };
+};
+const face = (key, name, tone, label = name.slice(0, 1)) => ({ type: "CircleAvatar", key, text: label, labelText: name, radius: 20, backgroundColor: tone });
 
 // Barra de progreso gruesa y redonda (la de Kino es una línea fina con su texto encima).
-export const bar = (key, part, extra) => ({ type: "Stack", key, height: 16, fill: true, borderRadius: "full", background: "surface", ...extra, children: [
-  { type: "Stack", key: key + "-on", background: "primary", borderRadius: "full", animate: { duration: 300 }, positioned: { left: 0, top: 0, bottom: 0, width: Math.max(5, Math.round(Math.min(1, part || 0) * 100)) + "%" }, children: [] },
-] });
+export const bar = (key, part, extra) => ({ type: "Stack", key, height: 16, fill: true, borderRadius: "full", background: "surface", ...extra, children: part ? [
+  { type: "Stack", key: key + "-on", background: "primary", borderRadius: "full", animate: { duration: 300 }, positioned: { left: 0, top: 0, bottom: 0, width: Math.max(6, Math.round(part * 100)) + "%" }, children: [] },
+] : [] });
 const banner = (key, cefr, content, extra) => ({ type: "Stack", key, fill: true, borderRadius: "large", ...extra, children: [
   { type: "Image", key: key + "-bg", url: ART["banner_" + cefr] || ART.banner_A1, alt: "", fit: "cover", height: 96, borderRadius: "large", positioned: { left: 0, right: 0, top: 0, bottom: 0 } },
   content,
@@ -93,7 +102,7 @@ export function pathView(f) {
     const ui = first + k, allDone = u.nodes.every(isDone);
     items.push(banner("u-" + ui, f.cefr, row("ur-" + ui, [
       col("uc-" + ui, [text("uk-" + ui, `UNIDAD ${u.number}`, { style: "label", bold: true, opacity: 0.85 }), text("ut-" + ui, u.objective || "Practica lo aprendido", { style: "h4", bold: true })], { flex: 1, gap: 4 }),
-      ...(u.guide ? [img("ug-" + ui, "guide", 48, "Guía de la unidad", { onTap: { event: "guide", arg: String(ui) } })] : []),
+      ...(u.guide ? [tapImage("ug-" + ui, "guide", "Guía de la unidad", { event: "guide", arg: String(ui) })] : []),
     ], { fill: true, padding: 16, gap: 12 })));
     u.nodes.forEach((n, ni) => {
       const key = `n-${ui}-${ni}`, left = BEND[ni % BEND.length], done = isDone(n), active = n.state === "active" && !done, art = ART[n.type] ? n.type : "practice";
@@ -144,14 +153,14 @@ export function tipsView(f) {
 const TONES = ["primary", "warning", "secondary", "error"];
 export function storyView(f) {
   return [list("story", f.lines.map((l, i) => {
-    const tap = l.long ? playLong(l.audio, "linea-" + i, l.text) : { event: "line", arg: String(i) };
-    const press = l.audio || l.hints ? { onTap: tap } : {}, voice = l.audio ? [img("la-" + i, "voice", 24)] : [], on = f.line === i;
+    const press = l.audio || l.hints ? { onTap: { event: "line", arg: String(i) } } : {}, voice = l.audio ? [img("la-" + i, "voice", 24)] : [], on = f.line === i;
     if (l.title) return row("l-" + i, [img("lb-" + i, "bird", 96), bubble("lc-" + i, [row("lr-" + i, [text("lt-" + i, l.text, { style: "h4", bold: true, flex: 1 }), ...voice], { gap: 8 }), text("lh-" + i, "Toca cada línea para oírla y ver qué significa", { style: "caption", color: "muted" })], { gap: 8, ...press })], { gap: 8 });
-    if (!l.who) return row("l-" + i, [text("lt-" + i, l.text, { style: "p", color: "muted", flex: 1 }), ...voice], { gap: 12, padding: { x: 8, y: 4 }, ...press });
-    return { type: "Row", key: "l-" + i, crossAxisAlignment: "start", gap: 12, children: [
-      { type: "CircleAvatar", key: "lv-" + i, text: l.who.slice(0, 1), labelText: l.who, radius: 20, backgroundColor: TONES[l.tone % TONES.length] },
-      bubble("lc-" + i, [text("lw-" + i, l.who, { style: "caption", bold: true, color: "muted" }), row("lr-" + i, [text("lt-" + i, l.text, { style: "p", bold: true, flex: 1 }), ...voice], { gap: 12 }), ...(on && l.hints ? [text("lh-" + i, l.hints, { style: "caption", color: "primary" })] : [])], { gap: 4, padding: { x: 16, y: 12 }, ...(on ? { border: { width: 2, color: "primary" } } : {}), ...press }),
-    ] };
+    if (!l.who) return row("l-" + i, [...voice, text("lt-" + i, l.text, { style: "p", color: "muted", textAlign: "center", flex: 1 })], { gap: 12, padding: { x: 16, y: 8 }, ...press });
+    // El primero que habla va a la izquierda y el segundo a la derecha; si hay más personajes, se alternan.
+    return chatRow("l-" + i, l.tone % 2 === 1, face("lv-" + i, l.who, TONES[l.tone % TONES.length]), [
+      text("lw-" + i, l.who, { style: "caption", bold: true, color: "muted" }), row("lr-" + i, [...voice, text("lt-" + i, l.text, { style: "p", bold: true })], { gap: 8 }),
+      ...(on && l.hints ? [text("lh-" + i, l.hints, { style: "caption" })] : []),
+    ], { on, ...press });
   }), { gap: 12 }), foot("s", [big("story-go", f.items.length ? "Responder las preguntas" : "Terminar el cuento", { event: "storyQuiz" })])];
 }
 
@@ -165,10 +174,18 @@ export function quizView(f) {
   if (item.kind === "air") return airView(f, item);
   const ask = [text("q-lead", item.lead, { style: "h3", bold: true })];
   if (item.sub && item.kind === "choice") ask.push(text("q-sub", item.sub, { style: "p", color: "muted" }));
+  // Lo elegido se escribe en el hueco de la oración o de tu burbuja.
+  const picked = item.kind === "choice" && f.sel != null ? item.options[f.sel].t : null, filled = (t) => (picked ? t.replace("____", picked) : t);
+  if (item.chat) ask.push(...item.chat.map((l, i) => {
+    const mine = l.t.includes("____"), empty = l.t.trim() === "____" && !picked;
+    return chatRow("d-" + i, mine, mine ? face("df-" + i, "Tú", "warning", "Tú") : img("df-" + i, "bird", 48), [
+      row("dr-" + i, [...(l.a && !mine ? [img("da-" + i, "voice", 24)] : []), text("dt-" + i, empty ? "Elige tu respuesta abajo" : filled(l.t), { style: "p", bold: !empty })], { gap: 8 }),
+    ], { on: mine, ...(l.a && !mine ? { onTap: { event: "say", arg: l.a } } : {}) });
+  }));
   if (item.q || item.audio) {
     const content = row("q-row", [
       ...(item.audio ? [say("q-play", item.audio)] : []), ...(item.slow ? [say("q-slow", item.slow, "Escuchar lento", "slow")] : []),
-      ...(item.q ? [text("q-text", item.q, { style: long ? "p" : "h4", bold: true, flex: 1 })] : []),
+      ...(item.q ? [text("q-text", filled(item.q), { style: long ? "p" : "h4", bold: true, flex: 1 })] : []),
     ], { gap: 12 });
     ask.push(long ? box("q-card", [content]) : row("q-who", [img("q-bird", checked && f.ok ? "bird_happy" : "bird", 96), bubble("q-card", [content])], { gap: 8 }));
   }
@@ -182,11 +199,12 @@ export function quizView(f) {
 // Un tramo del programa de radio: se oye y se sigue.
 function airView(f, item) {
   return [list("quiz-" + f.step, [
-    col("air", [img("air-i", "duo_radio", 160), text("air-t", item.lead, { style: "h2", bold: true, textAlign: "center" }), text("air-s", f.title, { style: "p", color: "muted", textAlign: "center" })], { crossAxisAlignment: "center", fill: true, gap: 12, padding: { top: 32, bottom: 16 } }),
-    big("air-go", `Escuchar (${item.secs} s)`, item.secs > 7 ? playLong(item.show, "radio-" + item.src, f.title) : { event: "say", arg: item.show }),
+    col("air", [img("air-i", "radio", 160), text("air-t", item.lead, { style: "h2", bold: true, textAlign: "center" }), text("air-s", f.title, { style: "p", color: "muted", textAlign: "center" })], { crossAxisAlignment: "center", fill: true, gap: 12, padding: { top: 32, bottom: 16 } }),
+    text("air-n", `Este tramo dura ${item.secs} segundos`, { style: "p", textAlign: "center", fill: true }),
+    big("air-go", "Volver a escuchar", { event: "say", arg: item.audio }, "secondary"),
   ]), foot("q", [
     { type: "TextButton", key: "q-mute", fill: true, labelText: "No puedo escuchar ahora", onPressed: { event: "mute" } },
-    big("q-next", "Continuar", { event: "next" }, "secondary"),
+    big("q-next", "Continuar", { event: "next" }),
   ])];
 }
 
@@ -200,12 +218,25 @@ const choiceBody = (f, item, checked) => item.options.map((o, i) => {
 
 const word = (key, label, action, off) => frame(key, [text(key + "t", label, { style: "p", bold: true })], { padding: { x: 16, y: 12 }, borderRadius: "medium", ...(off ? { opacity: 0.2 } : action ? { onTap: action } : {}) });
 
+// Kino acomoda "wrap" en una cuadrícula de 12 columnas y separa las palabras: aquí se arman las líneas con el ancho estimado de cada una.
+// shortcut: ancho por letra aproximado (9 dp; 17 en chino, japonés y coreano); si Kino agrega filas que fluyen, usarlas.
+export function lines(words, room) {
+  const out = [];
+  let used = Infinity;
+  words.forEach((w, i) => {
+    const width = 36 + [...w].reduce((n, c) => n + (c > "\u2e80" ? 17 : 9), 0);
+    if (used + 8 + width > room) { out.push([i]); used = width; } else { out[out.length - 1].push(i); used += 8 + width; }
+  });
+  return out;
+}
+const flow = (key, words, room, draw) => col(key, lines(words, room).map((line, k) => row(key + k, line.map(draw), { gap: 8 })), { gap: 8, fill: true });
+
 function bankBody(f, item, checked) {
   return [
     frame("q-line", [f.built.length
-      ? { type: "Row", key: "q-built", wrap: true, gap: 8, children: f.built.map((w, i) => word("b-" + i, item.words[w], checked ? null : { event: "drop", arg: String(i) })) }
-      : text("q-hint", "Toca las palabras para responder", { style: "p", color: "muted" })], { minHeight: 96, padding: 12, ...(checked ? { border: { width: 2, color: f.ok ? "primary" : "error" } } : {}) }),
-    { type: "Row", key: "q-bank", wrap: true, gap: 8, children: item.words.map((w, i) => word("w-" + i, w, checked ? null : { event: "add", arg: String(i) }, f.built.includes(i))) },
+      ? flow("q-built", f.built.map((w) => item.words[w]), 296, (i) => word("b-" + i, item.words[f.built[i]], checked ? null : { event: "drop", arg: String(i) }))
+      : text("q-hint", "Toca las palabras para responder", { style: "p", color: "muted", fill: true })], { fill: true, minHeight: 96, padding: 12, ...(checked ? { border: { width: 2, color: f.ok ? "primary" : "error" } } : {}) }),
+    flow("q-bank", item.words, 328, (i) => word("w-" + i, item.words[i], checked ? null : { event: "add", arg: String(i) }, f.built.includes(i))),
   ];
 }
 
@@ -218,9 +249,9 @@ function matchBody(f, item) {
 }
 
 function resultFoot(f, item) {
-  const extra = !f.ok ? item.sol : item.kind === "bank" && item.sub ? item.sub : "", tone = f.ok ? "primary" : "error";
+  const extra = !f.ok ? "Respuesta: " + item.sol : item.kind === "bank" && item.sub ? item.sub : "", tone = f.ok ? "primary" : "error";
   return foot("q", [
-    row("q-res", [{ type: "Icon", key: "q-res-i", name: f.ok ? "check" : "close", color: tone }, text("q-res-t", f.ok ? "¡Muy bien!" : "Respuesta correcta", { style: "h4", bold: true, color: tone })], { gap: 12 }),
+    row("q-res", [{ type: "Icon", key: "q-res-i", name: f.ok ? "check" : "close", color: tone }, text("q-res-t", f.ok ? "¡Muy bien!" : "Incorrecto", { style: "h4", bold: true, color: tone })], { gap: 12 }),
     ...(extra ? [text("q-res-s", extra, { style: "p", bold: true })] : []),
     big("q-next", "Continuar", { event: "next" }),
   ], { background: f.ok ? "primaryContainer" : "surface" });

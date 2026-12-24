@@ -22,7 +22,7 @@ test("las palabras no salen en el orden de la respuesta", () => {
 test("elegir, completar, diálogo y emparejar", () => {
   assert.equal(fromChallenge({ type: "assist", prompt: "gato", choices: ["dog", "cat"], correctIndex: 1 }, 3).sol, "cat");
   assert.equal(fromChallenge({ type: "gapFill", displayTokens: [{ text: "I am " }, { text: "x", isBlank: true }], choices: ["a", "b"], correctIndex: 0 }, 0).q, "I am ____");
-  assert.match(fromChallenge({ type: "dialogue", dialogue: [{ displayTokens: [{ text: "Hi" }] }, { displayTokens: [{ text: "?", isBlank: true }] }], choices: ["a", "b"], correctIndex: 0 }, 0).q, /— Hi\n— ____/);
+  assert.match(fromChallenge({ type: "dialogue", dialogue: [{ displayTokens: [{ text: "Hi" }] }, { displayTokens: [{ text: "?", isBlank: true }] }], choices: ["a", "b"], correctIndex: 0 }, 0).chat.map((l) => l.t).join("|"), /^Hi\|____$/);
   const m = fromChallenge({ type: "match", pairs: [{ learningToken: "cat", fromToken: "gato" }, { learningToken: "dog", fromToken: "perro" }, { learningToken: "puppy", fromToken: "perro" }] }, 0);
   assert.equal(m.pairs.length, 2, "dos pares con la misma traducción serían ambiguos");
 });
