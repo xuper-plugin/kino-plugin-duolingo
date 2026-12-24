@@ -97,3 +97,13 @@ test("si el camino falla una vez, se pide de nuevo", async () => {
   assert.equal(sections, 2);
   store.set("sec:en_es:0", saved); Object.assign(kino, before);
 });
+test("vibra al tocar, al acertar y al fallar, y el temporizador no vibra", async () => {
+  const felt = [], at = (sel) => ({ nav: [...base, { ...quiz, queue: [0], sel }] });
+  kino.haptics = { vibrate: async (pattern) => { felt.push(pattern); return true; } };
+  await screenEvent({ name: "pick", arg: "1", state: at(null) });
+  await screenEvent({ name: "check", state: at(1) });
+  await screenEvent({ name: "check", state: at(0) });
+  await screenEvent({ name: "then", state: { ...at(1), then: audio } });
+  delete kino.haptics;
+  assert.deepEqual(felt, [20, [25, 70, 25], 160]);
+});

@@ -695,6 +695,11 @@ async function screen({ state = {} } = {}) {
   };
 }
 var voice = (url, then) => ({ say: url ? `${url}#${Date.now()}` : null, then: then || null });
+var BUZZ = { tap: 20, ok: [25, 70, 25], bad: 160, done: [30, 70, 30, 70, 120] };
+var buzz = (kind) => {
+  if (kino.haptics && kino.haptics.vibrate) kino.haptics.vibrate(BUZZ[kind]).catch(() => {
+  });
+};
 var quizFrame = (title, items, extra) => ({ v: "quiz", title, items, queue: items.map((_, i) => i), total: items.length, passed: 0, results: {}, step: 0, start: Date.now(), ...clean(), ...extra });
 var clean = () => ({ phase: "ask", sel: null, built: [], matched: [], half: null, missed: false, ok: false });
 async function screenEvent({ name, arg, value, state = {} } = {}) {
@@ -708,6 +713,7 @@ async function screenEvent({ name, arg, value, state = {} } = {}) {
     nav.push(frame2);
     return heard(frame2, answer());
   };
+  if (name !== "then" && name !== "check") buzz("tap");
   try {
     switch (name) {
       case "then":
@@ -774,6 +780,7 @@ async function screenEvent({ name, arg, value, state = {} } = {}) {
         if (item.kind === "choice" ? f.sel == null : !f.built.length) return { toast: "Elige una respuesta primero" };
         f.ok = isRight(item, f);
         f.phase = "checked";
+        buzz(f.ok ? "ok" : "bad");
         return speak(save(), f.ok ? "sfx:ok" : "sfx:bad", item.kind === "choice" ? item.options[item.ok].a || item.audio : item.audio);
       }
       case "next": {
@@ -808,6 +815,7 @@ var speak = (out, url, then) => {
   return out;
 };
 var heard = (f, out) => {
+  if (f.v === "done") buzz("done");
   Object.assign(out.state, voice(f.v === "quiz" ? f.items[f.queue[0]].audio : f.v === "done" ? "sfx:done" : null));
   return out;
 };
@@ -826,6 +834,7 @@ async function openNode(f, v, force, push) {
     if (isDone(node)) return { toast: "Ya abriste este cofre" };
     if (node.state !== "active") return { toast: "Este cofre se abre cuando llegues a \xE9l" };
     await openChest(course, node);
+    buzz("done");
     await loadSection(course, f.index);
     return { state: { chest: node.id, ...voice("sfx:chest") }, toast: { text: "\xA1Cofre abierto! Tu camino sigue.", role: "success" } };
   }
@@ -866,6 +875,7 @@ function pair(f, id, save) {
   f.half = null;
   if (a !== b) {
     f.missed = true;
+    buzz("bad");
     return save({ toast: "Esas dos no van juntas" });
   }
   f.matched = [...f.matched, a];
@@ -873,6 +883,7 @@ function pair(f, id, save) {
     f.ok = true;
     f.phase = "checked";
     if (f.missed) f.results = { ...f.results, [f.queue[0]]: false };
+    buzz("ok");
     return speak(save(), "sfx:ok");
   }
   return sound(save());

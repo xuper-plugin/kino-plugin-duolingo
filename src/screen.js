@@ -25,6 +25,10 @@ export async function screen({ state = {} } = {}) {
 // "then" es lo que suena después (el efecto de acierto y luego la frase): Kino no avisa cuando termina un audio, así que va por tiempo.
 const voice = (url, then) => ({ say: url ? `${url}#${Date.now()}` : null, then: then || null });
 
+// Vibración: solo en los Kino que la dan a los plugins (después de 1.1.1); en los demás no pasa nada.
+const BUZZ = { tap: 20, ok: [25, 70, 25], bad: 160, done: [30, 70, 30, 70, 120] };
+const buzz = (kind) => { if (kino.haptics && kino.haptics.vibrate) kino.haptics.vibrate(BUZZ[kind]).catch(() => {}); };
+
 const quizFrame = (title, items, extra) => ({ v: "quiz", title, items, queue: items.map((_, i) => i), total: items.length, passed: 0, results: {}, step: 0, start: Date.now(), ...clean(), ...extra });
 const clean = () => ({ phase: "ask", sel: null, built: [], matched: [], half: null, missed: false, ok: false });
 
@@ -33,6 +37,7 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
   const answer = (extra) => ({ state: { nav }, ...extra });
   const save = (extra) => { nav[nav.length - 1] = f; return answer(extra); };
   const push = (frame) => { nav.push(frame); return heard(frame, answer()); };
+  if (name !== "then" && name !== "check") buzz("tap"); // "then" es un temporizador; "check" vibra según el resultado
   try {
     switch (name) {
       case "then": return state.then ? { state: voice(state.then) } : null;
@@ -65,7 +70,7 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
       case "check": {
         const item = f.items[f.queue[0]];
         if (item.kind === "choice" ? f.sel == null : !f.built.length) return { toast: "Elige una respuesta primero" };
-        f.ok = isRight(item, f); f.phase = "checked";
+        f.ok = isRight(item, f); f.phase = "checked"; buzz(f.ok ? "ok" : "bad");
         return speak(save(), f.ok ? "sfx:ok" : "sfx:bad", item.kind === "choice" ? item.options[item.ok].a || item.audio : item.audio);
       }
       case "next": {
@@ -91,7 +96,7 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
 
 const speak = (out, url, then) => { if (url) Object.assign(out.state, voice(url, then)); return out; };
 // Al llegar a un ejercicio con audio suena solo; al cambiar de pantalla se corta lo que sonaba.
-const heard = (f, out) => { Object.assign(out.state, voice(f.v === "quiz" ? f.items[f.queue[0]].audio : f.v === "done" ? "sfx:done" : null)); return out; };
+const heard = (f, out) => { if (f.v === "done") buzz("done"); Object.assign(out.state, voice(f.v === "quiz" ? f.items[f.queue[0]].audio : f.v === "done" ? "sfx:done" : null)); return out; };
 const unitOf = (f, ui) => savedSection(courseByKey(f.key), f.index).units[ui];
 
 // Al volver al curso se refrescan EXP, racha y unidades completas; si falla, queda lo que ya se veía.
@@ -106,6 +111,7 @@ async function openNode(f, v, force, push) {
     if (isDone(node)) return { toast: "Ya abriste este cofre" };
     if (node.state !== "active") return { toast: "Este cofre se abre cuando llegues a él" };
     await openChest(course, node);
+    buzz("done");
     await loadSection(course, f.index);
     return { state: { chest: node.id, ...voice("sfx:chest") }, toast: { text: "¡Cofre abierto! Tu camino sigue.", role: "success" } };
   }
@@ -143,9 +149,9 @@ function pair(f, id, save) {
   if (!f.half || f.half[0] === id[0]) { f.half = f.half === id ? null : id; return sound(save()); }
   const a = Number(f.half.slice(1)), b = Number(id.slice(1));
   f.half = null;
-  if (a !== b) { f.missed = true; return save({ toast: "Esas dos no van juntas" }); }
+  if (a !== b) { f.missed = true; buzz("bad"); return save({ toast: "Esas dos no van juntas" }); }
   f.matched = [...f.matched, a];
-  if (f.matched.length === item.pairs.length) { f.ok = true; f.phase = "checked"; if (f.missed) f.results = { ...f.results, [f.queue[0]]: false }; return speak(save(), "sfx:ok"); }
+  if (f.matched.length === item.pairs.length) { f.ok = true; f.phase = "checked"; if (f.missed) f.results = { ...f.results, [f.queue[0]]: false }; buzz("ok"); return speak(save(), "sfx:ok"); }
   return sound(save());
 }
 

@@ -1,7 +1,7 @@
 {
   "id": "duolingo",
   "name": "Kinolingo",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "apiVersion": 36,
   "entry": "plugin.js",
   "icon": "icon.png",
@@ -50,6 +50,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "0f2fc1271ce200ae62add0fcb7dd35f5169d8d04155ff1969b15f348043db2e66e48dee36ac134ac0d5df86a00ac6bbc0d9e2c0bf2dec72d06d1fcb0ac436304"
+    "value": "d398ba0e9ffa339699d3e9e3f7a907ebd88bbc1b508bc2cc3233e26c92987688226a8c5fccab199863ae2bc286c82c3c9ccd07b55129432ff3e5c29bc69f610c"
   }
 }

@@ -11,6 +11,7 @@ No es de Duolingo ni tiene relación con Duolingo. No desbloquea funciones de pa
 - Las palabras, frases y programas de radio suenan en la misma pantalla. Los sonidos de acierto, error, final y cofre son
   propios (carpeta `sfx/`), no de Duolingo. Las preguntas de radio con imágenes se saltan: vienen en SVG y Kino no lo dibuja.
 - Pide Kino 0.9.95 o más nuevo.
+- Vibra al tocar, acertar y fallar en los Kino que dan vibración a los plugins (después de la 1.1.1).
 
 ## Desarrollo
 
