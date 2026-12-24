@@ -1,0 +1,4 @@
+node_modules/
+prototype.html
+.kino-*.json
+*.pem

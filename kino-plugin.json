@@ -1,0 +1,53 @@
+{
+  "id": "duolingo",
+  "name": "Duolingo (no oficial)",
+  "version": "0.2.0",
+  "apiVersion": 19,
+  "entry": "plugin.js",
+  "icon": "icon.png",
+  "description": "Aprende idiomas en Kino con las lecciones, los cuentos, las guías y los audios de Duolingo. Plugin no oficial, sin relación con Duolingo.",
+  "descriptionEn": "Learn languages in Kino with Duolingo's lessons, stories, guides and audio. Unofficial, not affiliated with Duolingo.",
+  "author": "xuper-plugin",
+  "discoverable": false,
+  "categories": [
+    "utilities"
+  ],
+  "capabilities": [
+    "screen",
+    "home",
+    "resolve",
+    "storageLarge"
+  ],
+  "hosts": [
+    "android-api-cf.duolingo.com",
+    "stories.duolingo.com",
+    "stories-cdn.duolingo.com",
+    "d1btvuu4dwu627.cloudfront.net",
+    "d1vq87e9lcf771.cloudfront.net"
+  ],
+  "theme": {
+    "accent": "#58CC02",
+    "onAccent": "#10240A",
+    "background": "#131F24",
+    "surface": "#1F2F36",
+    "highlight": "#F5F5F5"
+  },
+  "screen": {
+    "label": "Duolingo",
+    "labelEn": "Duolingo",
+    "icon": "language",
+    "menuOpens": "screen",
+    "opensFrom": [
+      "menu",
+      "settings"
+    ],
+    "settingsButton": {
+      "label": "Abrir Duolingo",
+      "labelEn": "Open Duolingo"
+    }
+  },
+  "signature": {
+    "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
+    "value": "bb11cd5facd00a96e42af8813c47b55db371a8de23d67c48ff43d150dbfc4a91e278a2427e843921d12cefdcbbba737d0dfb29fd6f21a8a453e7906d8c62d90c"
+  }
+}
