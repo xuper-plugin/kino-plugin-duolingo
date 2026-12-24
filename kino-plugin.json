@@ -1,14 +1,14 @@
 {
   "id": "duolingo",
   "name": "Duolingo (no oficial)",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "apiVersion": 36,
   "entry": "plugin.js",
   "icon": "icon.png",
   "description": "Aprende idiomas en Kino con las lecciones, los cuentos, las guías y los audios de Duolingo. Plugin no oficial, sin relación con Duolingo.",
   "descriptionEn": "Learn languages in Kino with Duolingo's lessons, stories, guides and audio. Unofficial, not affiliated with Duolingo.",
   "author": "xuper-plugin",
-  "discoverable": false,
+  "discoverable": true,
   "categories": [
     "utilities"
   ],
@@ -50,6 +50,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "1c5041c7b5036740a74a1d73620e168ab6307092d9c6da87a57334bd35c1bb2a17344d605230c414a31ac20390afc6b786a9d74440ef52878be9af7610b91f0e"
+    "value": "0c3d0169749b7ca0e20fa53ce2f2ac1bc059665101e51803af4cdcd446a1896a7c2931247bde6c53b524a45e40a28251b30799dd1a0cd6ba3f83819dcd904d0d"
   }
 }
