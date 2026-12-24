@@ -18,7 +18,7 @@ const items = [
   { type: "listenTap", prompt: "Tea.", tts: audio, slowTts: audio, choices: [{ text: "Tea" }, { text: "water" }], correctTokens: ["Tea"], solutionTranslation: "Té." },
   { type: "match", pairs: [{ learningToken: "cat", fromToken: "gato", tts: audio }, { learningToken: "dog", fromToken: "perro" }] },
 ].map(fromChallenge);
-const base = [{ v: "courses", title: "Duolingo" }], at = { key: "en_es", index: 0, ui: 0, ni: 0 };
+const base = [{ v: "courses", title: "Kinolingo" }], at = { key: "en_es", index: 0, ui: 0, ni: 0 };
 const quiz = { v: "quiz", title: "Lección", items, queue: [0, 1, 2, 3], total: 4, passed: 0, results: {}, step: 0, start: 1, phase: "ask", sel: null, built: [], matched: [], half: null, missed: false, ok: false, kind: "lesson", at, sid: "s" };
 
 async function draw(name, frame) {

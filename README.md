@@ -1,4 +1,4 @@
-# Duolingo (no oficial) para Kino
+# Kinolingo para Kino
 
 Plugin de [Kino](https://kinotvapp.github.io/kino-plugins/) para aprender idiomas con el contenido de Duolingo: el camino
 de cada curso, la lección de cada nivel, los cuentos con sus preguntas, los programas de radio, la guía de cada unidad y los audios.

@@ -1,7 +1,7 @@
 {
   "id": "duolingo",
-  "name": "Duolingo (no oficial)",
-  "version": "0.4.1",
+  "name": "Kinolingo",
+  "version": "0.4.2",
   "apiVersion": 36,
   "entry": "plugin.js",
   "icon": "icon.png",
@@ -35,8 +35,8 @@
     "highlight": "#F5F5F5"
   },
   "screen": {
-    "label": "Duolingo",
-    "labelEn": "Duolingo",
+    "label": "Kinolingo",
+    "labelEn": "Kinolingo",
     "icon": "language",
     "menuOpens": "screen",
     "opensFrom": [
@@ -44,12 +44,12 @@
       "settings"
     ],
     "settingsButton": {
-      "label": "Abrir Duolingo",
-      "labelEn": "Open Duolingo"
+      "label": "Abrir Kinolingo",
+      "labelEn": "Open Kinolingo"
     }
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "0c3d0169749b7ca0e20fa53ce2f2ac1bc059665101e51803af4cdcd446a1896a7c2931247bde6c53b524a45e40a28251b30799dd1a0cd6ba3f83819dcd904d0d"
+    "value": "0f2fc1271ce200ae62add0fcb7dd35f5169d8d04155ff1969b15f348043db2e66e48dee36ac134ac0d5df86a00ac6bbc0d9e2c0bf2dec72d06d1fcb0ac436304"
   }
 }

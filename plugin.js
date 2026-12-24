@@ -672,7 +672,7 @@ function doneView(f) {
 
 // src/screen.js
 var VIEWS = { courses: coursesView, course: courseView, path: pathView, guide: guideView, tips: tipsView, story: storyView, quiz: quizView, done: doneView };
-var stack = (state) => Array.isArray(state.nav) && state.nav.length ? state.nav : [{ v: "courses", title: "Duolingo" }];
+var stack = (state) => Array.isArray(state.nav) && state.nav.length ? state.nav : [{ v: "courses", title: "Kinolingo" }];
 async function screen({ state = {} } = {}) {
   const nav = stack(state), f = nav[nav.length - 1], root = nav.length === 1, quiz = f.v === "quiz";
   return {
