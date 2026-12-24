@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromChallenge, fromStory, fromGuide, isRight, normal } from "../src/quiz.js";
+import { fromChallenge, fromStory, fromGuide, isRight, normal, fromRadio } from "../src/quiz.js";
 
 test("la puntuación y las mayúsculas no vuelven imposible una respuesta correcta", () => {
   const it = fromChallenge({ type: "translate", prompt: "Hi.", choices: [{ text: "Hola" }, { text: "adiós" }], correctSolutions: ["¡Hola!"], correctTokens: ["Hola"] }, 0);
@@ -48,4 +48,17 @@ test("la escucha se arma con las frases de la guía", () => {
   assert.equal(items[1].options[items[1].ok].t, "Buenas noches");
   assert.equal(isRight(items[0], { built: ["Hi", "there!"].map((w) => items[0].words.indexOf(w)) }), true);
   assert.ok(items[0].words.length > 2, "lleva palabras de otras frases");
+});
+
+test("radio: tramos y preguntas; elegir palabras vale en cualquier orden y las de imágenes se saltan", () => {
+  const audio = { type: "audio", audioUrl: "https://x/a", durationMillis: 19296, audioType: "intro" };
+  const items = fromRadio([audio, { type: "challenge", challengeType: "binaryComprehension", prompt: "¿Ella quiere té?", isTrue: false, audioUrl: "https://x/b" },
+    { type: "challenge", challengeType: "listenRecognize", prompt: "Selecciona 2 palabras que escuches", choices: ["in", "passport", "your"], correctIndices: [0, 1], audioUrl: "https://x/c" },
+    { type: "challenge", challengeType: "imageComprehension", prompt: "", choices: ["https://x/1.svg"], correctIndex: 0 }]);
+  assert.deepEqual(items.map((x) => x.kind), ["air", "choice", "bank"]);
+  assert.equal(items[0].secs, 19);
+  assert.equal(items[1].sol, "No");
+  const at = (...words) => words.map((w) => items[2].words.indexOf(w));
+  assert.ok(isRight(items[2], { built: at("passport", "in") }) && isRight(items[2], { built: at("in", "passport") }));
+  assert.ok(!isRight(items[2], { built: at("in", "your") }));
 });

@@ -6,18 +6,18 @@ const STORIES = "https://stories.duolingo.com/api2/stories/";
 const USER_AGENT = "Duodroid/6.110.2 Dalvik/2.1.0 (Linux; U; Android 12)";
 
 export const COURSES = [
-  { key: "en_es", courseId: "DUOLINGO_EN_ES", from: "es", learning: "en", flag: "🇺🇸", label: "Inglés" },
-  { key: "fr_es", courseId: "DUOLINGO_FR_ES", from: "es", learning: "fr", flag: "🇫🇷", label: "Francés" },
-  { key: "it_es", courseId: "DUOLINGO_IT_ES", from: "es", learning: "it", flag: "🇮🇹", label: "Italiano" },
-  { key: "pt_es", courseId: "DUOLINGO_PT_ES", from: "es", learning: "pt", flag: "🇧🇷", label: "Portugués" },
-  { key: "de_es", courseId: "DUOLINGO_DE_ES", from: "es", learning: "de", flag: "🇩🇪", label: "Alemán" },
-  { key: "ja_es", courseId: "DUOLINGO_JA_ES", from: "es", learning: "ja", flag: "🇯🇵", label: "Japonés" },
-  { key: "ko_es", courseId: "DUOLINGO_KO_ES", from: "es", learning: "ko", flag: "🇰🇷", label: "Coreano" },
-  { key: "zh_es", courseId: "DUOLINGO_ZH-CN_ES", from: "es", learning: "zh-CN", flag: "🇨🇳", label: "Chino" },
-  { key: "ru_es", courseId: "DUOLINGO_RU_ES", from: "es", learning: "ru", flag: "🇷🇺", label: "Ruso" },
-  { key: "sv_es", courseId: "DUOLINGO_SV_ES", from: "es", learning: "sv", flag: "🇸🇪", label: "Sueco" },
-  { key: "ca_es", courseId: "DUOLINGO_CA_ES", from: "es", learning: "ca", flag: "🟨", label: "Catalán" },
-  { key: "gn_es", courseId: "DUOLINGO_GN_ES", from: "es", learning: "gn", flag: "🇵🇾", label: "Guaraní" },
+  { key: "en_es", courseId: "DUOLINGO_EN_ES", from: "es", learning: "en", art: "en", label: "Inglés" },
+  { key: "fr_es", courseId: "DUOLINGO_FR_ES", from: "es", learning: "fr", art: "fr", label: "Francés" },
+  { key: "it_es", courseId: "DUOLINGO_IT_ES", from: "es", learning: "it", art: "it", label: "Italiano" },
+  { key: "pt_es", courseId: "DUOLINGO_PT_ES", from: "es", learning: "pt", art: "pt", label: "Portugués" },
+  { key: "de_es", courseId: "DUOLINGO_DE_ES", from: "es", learning: "de", art: "de", label: "Alemán" },
+  { key: "ja_es", courseId: "DUOLINGO_JA_ES", from: "es", learning: "ja", art: "ja", label: "Japonés" },
+  { key: "ko_es", courseId: "DUOLINGO_KO_ES", from: "es", learning: "ko", art: "ko", label: "Coreano" },
+  { key: "zh_es", courseId: "DUOLINGO_ZH-CN_ES", from: "es", learning: "zh-CN", art: "zh", label: "Chino" },
+  { key: "ru_es", courseId: "DUOLINGO_RU_ES", from: "es", learning: "ru", art: "ru", label: "Ruso" },
+  { key: "sv_es", courseId: "DUOLINGO_SV_ES", from: "es", learning: "sv", art: "sv", label: "Sueco" },
+  { key: "ca_es", courseId: "DUOLINGO_CA_ES", from: "es", learning: "ca", art: "ca", label: "Catalán" },
+  { key: "gn_es", courseId: "DUOLINGO_GN_ES", from: "es", learning: "gn", art: "gn", label: "Guaraní" },
 ];
 export const courseByKey = (key) => COURSES.find((c) => c.key === key) || COURSES[0];
 
@@ -94,7 +94,7 @@ function compact(raw) {
         const data = lv.pathLevelClientData || {}, meta = lv.pathLevelMetadata || {};
         return {
           id: lv.id, type: lv.type, state: lv.state, done: lv.finishedSessions || 0, total: lv.totalSessions || 1,
-          title: data.storyName || null, story: data.storyId || null, skill: data.skillId || null, skills: data.skillIds || null,
+          title: data.storyName || (data.duoRadioSummary ? "Radio: " + data.duoRadioSummary.name.replace(/^Radio\s*:\s*/, "") : null), story: data.storyId || null, skill: data.skillId || null, skills: data.skillIds || null,
           crown: data.crownLevelIndex || 0, review: !!lv.hasLevelReview, meta,
         };
       }),
@@ -157,7 +157,15 @@ export async function finishSession(course, node, saved, results, startedAt) {
   return res.xpGain || 0;
 }
 
-// El episodio de radio no se puede pedir: tras los ejercicios de escucha se cierra su nivel para que el camino siga.
+/* ---------- radio ---------- */
+// El episodio se pide como una sesión más, con su id corto: con el largo (episode_id) el servidor contesta null.
+export async function radio(course, node) {
+  const show = await callJson("radio", API + "/2017-06-30/sessions", {
+    acc: await account(course), method: "POST",
+    body: { type: "DUORADIO", duoRadioSessionId: node.meta.duoRadioSummary.id, challengeTypes: [], isV2: true, fromLanguage: course.from, learningLanguage: course.learning },
+  });
+  return (show && show.elements) || [];
+}
 export async function finishRadio(course, node, startedAt) {
   const acc = await account(course), id = node.meta.duoRadioSummary.episode_id;
   const res = await callJson("guardar escucha", API + "/2017-06-30/sessions/" + id, {

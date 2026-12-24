@@ -1,24 +1,30 @@
 // screen dibuja el frame de arriba de state.nav; screenEvent lo cambia. El estado admite 64 KB: lo pesado (secciones, sesión) va en kino.storage.
-import { courseByKey, overview, savedSection, loadSection, startSession, envelope, finishSession, finishRadio, openChest, guide, story, finishStory, tips, pending } from "./api.js";
-import { fromChallenge, fromStory, fromGuide, isRight } from "./quiz.js";
-import { coursesView, courseView, pathView, guideView, storyView, tipsView, quizView, doneView, currentPage, nodeName, cefrName, isDone, isOpen } from "./views.js";
+import { courseByKey, overview, savedSection, loadSection, startSession, envelope, finishSession, radio, finishRadio, openChest, guide, story, finishStory, tips, pending } from "./api.js";
+import { fromChallenge, fromStory, fromRadio, fromGuide, isRight } from "./quiz.js";
+import { coursesView, courseView, pathView, guideView, storyView, tipsView, quizView, quizTitle, doneView, currentPage, nodeName, isDone, isOpen } from "./views.js";
 
 const VIEWS = { courses: coursesView, course: courseView, path: pathView, guide: guideView, tips: tipsView, story: storyView, quiz: quizView, done: doneView };
 const stack = (state) => (Array.isArray(state.nav) && state.nav.length ? state.nav : [{ v: "courses", title: "Duolingo" }]);
 
 export async function screen({ state = {} } = {}) {
-  const nav = stack(state), f = nav[nav.length - 1], root = nav.length === 1;
+  const nav = stack(state), f = nav[nav.length - 1], root = nav.length === 1, quiz = f.v === "quiz";
   return {
     type: "Scaffold", key: "root",
-    ...(root ? {} : { onBack: { event: f.v === "quiz" ? "leave" : "back" } }),
+    ...(root ? {} : { onBack: { event: quiz ? "leave" : "back" } }),
     appBar: {
-      type: "AppBar", key: "bar", mergeWithKinoBar: true, dense: true, title: f.title,
+      type: "AppBar", key: "bar", mergeWithKinoBar: true, dense: true, divider: false, title: quiz ? quizTitle(f) : f.title,
       leading: root ? { type: "IconButton", key: "lead", icon: "close", labelText: "Cerrar", onPressed: { go: { close: true } } }
-        : { type: "IconButton", key: "lead", icon: f.v === "quiz" ? "close" : "arrow_back", labelText: f.v === "quiz" ? "Salir de la lección" : "Atrás", onPressed: { event: f.v === "quiz" ? "leave" : "back" } },
+        : { type: "IconButton", key: "lead", icon: quiz ? "close" : "arrow_back", labelText: quiz ? "Salir de la lección" : "Atrás", onPressed: { event: quiz ? "leave" : "back" } },
     },
-    body: (VIEWS[f.v] || coursesView)(f),
+    body: { type: "Column", key: "body", fill: true, children: [...(VIEWS[f.v] || coursesView)(f), { type: "video", key: "voice", source: state.say ? { ref: state.say } : null, width: 16, height: 16, opacity: 0 }] },
+    ...(state.say ? { every: { ms: 2000, event: "hush" } } : {}),
   };
 }
+
+// La voz: el reproductor incrustado de Kino suena al cambiarle la fuente. Como espera una imagen, a los 10 s da el audio por fallido
+// y lo repetiría: "hush" lo apaga antes. El #n hace sonar de nuevo la misma palabra.
+const HUSH_MS = 7500;
+const voice = (url) => ({ say: url ? `${url}#${Date.now()}` : null, saidAt: Date.now() });
 
 const quizFrame = (title, items, extra) => ({ v: "quiz", title, items, queue: items.map((_, i) => i), total: items.length, passed: 0, results: {}, step: 0, start: Date.now(), ...clean(), ...extra });
 const clean = () => ({ phase: "ask", sel: null, built: [], matched: [], half: null, missed: false, ok: false });
@@ -27,16 +33,18 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
   const nav = stack(state).slice(), f = { ...nav[nav.length - 1] }, v = String(arg ?? value ?? "");
   const answer = (extra) => ({ state: { nav }, ...extra });
   const save = (extra) => { nav[nav.length - 1] = f; return answer(extra); };
-  const push = (frame) => { nav.push(frame); return answer(); };
+  const push = (frame) => { nav.push(frame); return heard(frame, answer()); };
   try {
     switch (name) {
-      case "back": case "quit": if (nav.length > 1) nav.pop(); return answer(await refresh(nav));
+      case "hush": return state.say && Date.now() - (state.saidAt || 0) >= HUSH_MS ? { state: { say: null } } : null;
+      case "say": return { state: voice(v) };
+      case "back": case "quit": if (nav.length > 1) nav.pop(); await refresh(nav); return { state: { nav, ...voice(null) } };
       case "leave": return { dialog: { title: "¿Salir de la lección?", body: "Si sales ahora, pierdes el avance de esta lección.", buttons: [{ label: "Seguir aquí", variant: "primary" }, { label: "Salir", event: "quit", variant: "text" }] } };
       case "course": { const c = courseByKey(v); return push({ v: "course", key: c.key, title: c.label, ...(await overview(c)) }); }
       case "section": {
         const c = courseByKey(f.key), index = Number(v), at = f.sections.findIndex((s) => s.index === index);
         const section = await loadSection(c, index);
-        return push({ v: "path", key: c.key, index, cefr: f.sections[at].cefr, title: `Sección ${at + 1} · ${cefrName(f.sections[at].cefr)}`, page: currentPage(section) });
+        return push({ v: "path", key: c.key, index, cefr: f.sections[at].cefr, title: `Sección ${at + 1}`, page: currentPage(section) });
       }
       case "page": f.page = Number(v); return save();
       case "guide": { const u = unitOf(f, Number(v)); return push({ v: "guide", title: `Guía de la unidad ${u.number}`, objective: u.objective, items: await guide(u.guide) }); }
@@ -44,24 +52,27 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
       case "tipsPage": Object.assign(f, { page: Number(v) }, await tips(courseByKey(f.key), Number(v))); return save();
       case "level": case "force": return await openNode(f, v, name === "force", push);
 
-      case "hints": { const i = Number(v), open = f.open || []; f.open = open.includes(i) ? open.filter((x) => x !== i) : [...open, i]; return save(); }
+      case "line": f.line = Number(v); return speak(save(), f.lines[f.line].audio);
       case "storyQuiz": {
         if (!f.items.length) { nav.pop(); return push(await finish({ ...f, results: {} })); }
         nav.pop(); return push(quizFrame(f.title, f.items, { kind: "story", at: f.at, start: f.start }));
       }
 
-      case "pick": f.sel = Number(v); return save();
-      case "add": if (!f.built.includes(Number(v))) f.built = [...f.built, Number(v)]; return save();
+      case "pick": f.sel = Number(v); return speak(save(), f.items[f.queue[0]].options[f.sel].a);
+      case "sayOption": return { state: voice(f.items[f.queue[0]].options[Number(v)].a) };
+      case "add": if (!f.built.includes(Number(v))) f.built = [...f.built, Number(v)]; return speak(save(), f.items[f.queue[0]].voices[Number(v)]);
       case "drop": f.built = f.built.filter((_, i) => i !== Number(v)); return save();
       case "pair": return pair(f, v, save);
       case "check": {
         const item = f.items[f.queue[0]];
         if (item.kind === "choice" ? f.sel == null : !f.built.length) return { toast: "Elige una respuesta primero" };
-        f.ok = isRight(item, f); f.phase = "checked"; return save();
+        f.ok = isRight(item, f); f.phase = "checked";
+        return speak(save(), item.kind === "choice" ? item.options[item.ok].a : item.audio);
       }
       case "next": {
         const i = f.queue[0], rest = f.queue.slice(1);
-        if (f.results[i] === undefined) f.results = { ...f.results, [i]: f.ok };
+        if (f.items[i].kind === "air") f.ok = true;
+        else if (f.results[i] === undefined) f.results = { ...f.results, [i]: f.ok };
         if (f.ok) f.passed++; else rest.push(i); // lo que se falla vuelve al final
         return await advance(f, rest, nav, save, answer);
       }
@@ -79,13 +90,15 @@ export async function screenEvent({ name, arg, value, state = {} } = {}) {
   }
 }
 
+const speak = (out, url) => { if (url) Object.assign(out.state, voice(url)); return out; };
+// Al llegar a un ejercicio con audio suena solo; al cambiar de pantalla se corta lo que sonaba.
+const heard = (f, out) => { Object.assign(out.state, voice(f.v === "quiz" ? f.items[f.queue[0]].audio : null)); return out; };
 const unitOf = (f, ui) => savedSection(courseByKey(f.key), f.index).units[ui];
 
 // Al volver al curso se refrescan EXP, racha y unidades completas; si falla, queda lo que ya se veía.
 async function refresh(nav) {
   const f = nav[nav.length - 1];
   if (f.v === "course") try { nav[nav.length - 1] = { ...f, ...(await overview(courseByKey(f.key))) }; } catch (e) { kino.log.warn("refresh: " + e.message); }
-  return {};
 }
 
 async function openNode(f, v, force, push) {
@@ -104,7 +117,8 @@ async function openNode(f, v, force, push) {
     return push({ v: "story", title, at, start: Date.now(), kind: "story", items, lines: storyLines(raw, course) });
   }
   if (node.type === "duo_radio") {
-    const items = unit.guide ? fromGuide(await guide(unit.guide)) : [];
+    let items = fromRadio(await radio(course, node));
+    if (!items.length && unit.guide) items = fromGuide(await guide(unit.guide));
     return items.length ? push(quizFrame(title, items, { kind: "listen", at })) : { toast: "Esta unidad no trae audios para practicar." };
   }
   const session = await startSession(course, unit, node);
@@ -120,25 +134,26 @@ function storyLines(raw, course) {
     const c = line.content, names = line.characterNameMap || {}, who = line.type === "CHARACTER" ? names[course.from] || names[course.learning] || names.en || "" : "";
     if (who && !(who in tones)) tones[who] = Object.keys(tones).length;
     const words = (c.hintMap || []).map((h) => `${c.text.slice(h.rangeFrom, h.rangeTo + 1)} = ${(c.hints || [])[h.hintIndex]}`).filter((x) => !x.endsWith("undefined"));
-    return { text: c.text, title: line.type === "TITLE", who, tone: tones[who] || 0, audio: (c.audio && c.audio.url) || null, hints: line.type === "CHARACTER" && words.length ? words.join(" · ").slice(0, 600) : null };
+    return { text: c.text, title: line.type === "TITLE", who, tone: tones[who] || 0, audio: (c.audio && c.audio.url) || null, long: ((c.audio && c.audio.keypoints) || []).some((k) => k.audioStart > HUSH_MS - 500), hints: line.type === "CHARACTER" && words.length ? words.join(" · ").slice(0, 600) : null };
   });
 }
 
 function pair(f, id, save) {
   const item = f.items[f.queue[0]];
-  if (!f.half || f.half[0] === id[0]) { f.half = f.half === id ? null : id; return save(); }
+  const sound = (out) => (id[0] === "L" ? speak(out, item.pairs[Number(id.slice(1))][2]) : out);
+  if (!f.half || f.half[0] === id[0]) { f.half = f.half === id ? null : id; return sound(save()); }
   const a = Number(f.half.slice(1)), b = Number(id.slice(1));
   f.half = null;
   if (a !== b) { f.missed = true; return save({ toast: "Esas dos no van juntas" }); }
   f.matched = [...f.matched, a];
   if (f.matched.length === item.pairs.length) { f.ok = true; f.phase = "checked"; if (f.missed) f.results = { ...f.results, [f.queue[0]]: false }; }
-  return save();
+  return sound(save());
 }
 
 async function advance(f, rest, nav, save, answer) {
-  if (rest.length) { Object.assign(f, clean(), { queue: rest, step: f.step + 1 }); return save(); }
+  if (rest.length) { Object.assign(f, clean(), { queue: rest, step: f.step + 1 }); return heard(f, save()); }
   nav[nav.length - 1] = await finish(f);
-  return answer();
+  return heard(nav[nav.length - 1], answer());
 }
 
 // Guarda el resultado en Duolingo y arma la pantalla final. Si no se puede guardar, lo dice y deja reintentar.

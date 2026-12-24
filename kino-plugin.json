@@ -1,8 +1,8 @@
 {
   "id": "duolingo",
   "name": "Duolingo (no oficial)",
-  "version": "0.2.0",
-  "apiVersion": 19,
+  "version": "0.3.0",
+  "apiVersion": 36,
   "entry": "plugin.js",
   "icon": "icon.png",
   "description": "Aprende idiomas en Kino con las lecciones, los cuentos, las guías y los audios de Duolingo. Plugin no oficial, sin relación con Duolingo.",
@@ -29,7 +29,7 @@
     "accent": "#58CC02",
     "onAccent": "#10240A",
     "background": "#131F24",
-    "surface": "#1F2F36",
+    "surface": "#263A44",
     "highlight": "#F5F5F5"
   },
   "screen": {
@@ -48,6 +48,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "bb11cd5facd00a96e42af8813c47b55db371a8de23d67c48ff43d150dbfc4a91e278a2427e843921d12cefdcbbba737d0dfb29fd6f21a8a453e7906d8c62d90c"
+    "value": "bc22b6b43f1d676cbb2b2f9cc66524aa2e0b5be1cc7b5e00ec8b79e5724d348508d10329d43868528db8ccd4d0287f76fb0dddb38717f0c7612992b2596bb600"
   }
 }

@@ -9,7 +9,7 @@ const { screen, screenEvent } = await import("../src/screen.js");
 const { fromChallenge } = await import("../src/quiz.js");
 
 const node = (type, i, extra) => ({ id: "n" + i, type, state: i ? "locked" : "active", done: 0, total: type === "skill" ? 4 : 1, title: type === "story" ? "Un día largo" : null, story: "s", skill: "k", skills: null, crown: 0, meta: {}, ...extra });
-const units = Array.from({ length: 60 }, (_, u) => ({ number: u + 1, objective: "Habla de tus planes para el fin de semana", guide: "https://x/g.json", nodes: ["skill", "story", "chest", "duo_radio", "practice", "unit_review", "skill", "skill", "story", "practice", "chest", "skill", "unit_review"].map((t, i) => node(t, u * 20 + i)) }));
+const units = Array.from({ length: 60 }, (_, u) => ({ number: u + 1, objective: "Habla de tus planes para el fin de semana", guide: "https://x/g.json", nodes: ["skill", "story", "chest", "duo_radio", "practice", "unit_review", "skill", "skill", "story", "tipo_nuevo", "chest", "skill", "unit_review"].map((t, i) => node(t, u * 20 + i)) }));
 store.set("sec:en_es:0", JSON.stringify({ units }));
 const audio = "https://d1vq87e9lcf771.cloudfront.net/a/b";
 const items = [
@@ -23,7 +23,7 @@ const quiz = { v: "quiz", title: "Lección", items, queue: [0, 1, 2, 3], total: 
 
 async function draw(name, frame) {
   const tree = await screen({ state: { nav: frame ? [...base, frame] : base } });
-  const out = checkScreenTree(tree, "es", undefined, { apiVersion: 19 });
+  const out = checkScreenTree(tree, "es", undefined, { apiVersion: 36 });
   const dropped = out.dropped || out.log || out.logs || [];
   assert.deepEqual(dropped, [], name);
   const json = JSON.stringify(out);
@@ -32,7 +32,7 @@ async function draw(name, frame) {
   return json;
 }
 test("el validador sí detecta un nodo que no existe", () => {
-  const out = checkScreenTree({ type: "Column", children: [{ type: "ProgressBar" }] }, "es", undefined, { apiVersion: 19 });
+  const out = checkScreenTree({ type: "Column", children: [{ type: "ProgressBar" }] }, "es", undefined, { apiVersion: 36 });
   assert.ok((out.dropped || out.log || out.logs || []).length > 0, "claves: " + Object.keys(out));
 });
 test("todas las pantallas se dibujan completas", async () => {
@@ -42,7 +42,7 @@ test("todas las pantallas se dibujan completas", async () => {
   await draw("guía", { v: "guide", title: "Guía", objective: "x", items: [{ head: true, text: "FRASES" }, { text: "Hi", sub: "Hola", audio }, { text: "Nota" }] });
   await draw("consejos", { v: "tips", key: "en_es", title: "Consejos", page: 1, more: true, items: [{ rule: "El verbo va antes del objeto.", examples: ["I have a cat."] }] });
   await draw("consejos vacío", { v: "tips", key: "en_es", title: "Consejos", page: 0, more: false, items: [] });
-  await draw("cuento", { v: "story", title: "Cuento", items: [], open: [2], lines: [{ text: "T", title: true, audio }, { text: "Narra", who: "", audio }, { text: "Hi", who: "Eva", tone: 1, audio, hints: "Hi = hola" }] });
+  await draw("cuento", { v: "story", title: "Cuento", items: [], line: 2, lines: [{ text: "T", title: true, audio }, { text: "Narra", who: "", audio }, { text: "Hi", who: "Eva", tone: 1, audio, hints: "Hi = hola" }] });
   for (let i = 0; i < 4; i++) for (const phase of ["ask", "checked"]) for (const ok of [true, false]) await draw(`ejercicio ${i} ${phase}`, { ...quiz, queue: [i], phase, ok, sel: 0, built: items[i].words ? [0, 1] : [], matched: [0], half: phase === "ask" ? "L1" : null });
   await draw("final", { v: "done", title: "Lección", saved: true, xp: 10, right: 3, total: 4 });
   await draw("final sin guardar", { v: "done", title: "Lección", saved: false, xp: 0, right: 3, total: 4 });
@@ -60,4 +60,11 @@ test("un nivel bloqueado avisa y un cofre no se abre", async () => {
   const state = { nav: [...base, { v: "path", key: "en_es", index: 0, page: 0 }] };
   assert.ok((await screenEvent({ name: "level", arg: "0:1", state })).dialog);
   assert.match((await screenEvent({ name: "level", arg: "0:2", state })).toast, /cuando llegues/);
+});
+test("tocar una opción la elige y la pronuncia; el audio se apaga antes de que Kino lo repita", async () => {
+  const state = { nav: [...base, { ...quiz, queue: [0] }] }, a = await screenEvent({ name: "pick", arg: "1", state });
+  assert.equal(a.state.nav.at(-1).sel, 1);
+  assert.match(a.state.say, /^https:.*#\d+$/);
+  assert.equal(await screenEvent({ name: "hush", state: { ...state, ...a.state } }), null, "recién empezó a sonar");
+  assert.deepEqual(await screenEvent({ name: "hush", state: { ...state, ...a.state, saidAt: Date.now() - 8000 } }), { state: { say: null } });
 });

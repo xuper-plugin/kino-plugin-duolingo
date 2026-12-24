@@ -1,5 +1,5 @@
 // Ejercicios: de lo que manda Duolingo a tres formas que la pantalla sabe dibujar, y su corrección. Sin red ni kino.*.
-//   choice: { options:[{t,a}], ok }          bank: { words:[..], accept:[..] }          match: { pairs:[[a,b,audio]], left, right }
+//   choice: { options:[{t,a}], ok }     bank: { words:[..], voices:[..], accept:[..] }          match: { pairs:[[a,b,audio]], left, right }
 // Todas llevan src (posición en la sesión), lead, q, sub, audio, slow, listen y sol (la respuesta que se enseña).
 
 // Compara sin mayúsculas, espacios ni puntuación: "Bienvenidos." y "bienvenidos" son la misma respuesta. Las tildes sí cuentan.
@@ -7,17 +7,18 @@ export const normal = (s) => String(s || "").toLowerCase().replace(/[\s.,;:!?¡�
 
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const order = (list) => list.map((t, i) => [normal(t), i]).sort((a, b) => byText(a[0], b[0])).map((x) => x[1]);
-const textOf = (c) => (typeof c === "string" ? c : c.text || c.phrase || "");
+const textOf = (c) => (typeof c === "string" ? c : c.text || c.phrase || c.t || "");
 
 function choice(options, ok, extra) {
   if (!options.length || !(ok >= 0 && ok < options.length) || options.some((o) => !o.t)) return null;
   return { kind: "choice", options, ok, sol: options[ok].t, ...extra };
 }
 // El servidor manda las palabras correctas primero y en orden: se reordenan para no regalar la respuesta.
-function bank(words, solutions, extra) {
+function bank(list, solutions, extra) {
   const accept = [...new Set(solutions.filter(Boolean).map(normal))];
-  if (!words.length || !accept.length) return null;
-  return { kind: "bank", words: order(words).map((i) => words[i]), accept, sol: solutions.find(Boolean), ...extra };
+  if (!list.length || !accept.length) return null;
+  const sorted = order(list.map(textOf)).map((i) => list[i]);
+  return { kind: "bank", words: sorted.map(textOf), voices: sorted.map((w) => w.a || null), accept, sol: solutions.find(Boolean), ...extra };
 }
 function match(pairs, extra) {
   const seen = new Set();
@@ -34,9 +35,9 @@ export function fromChallenge(ch, src) {
     case "assist": case "select":
       return choice(options, ch.correctIndex, { ...base, lead: "¿Cómo se dice?" });
     case "translate":
-      return bank(options.map((o) => o.t), [...(ch.correctSolutions || []), (ch.correctTokens || []).join(" ")], { ...base, lead: "Traduce esta oración" });
+      return bank(options, [...(ch.correctSolutions || []), (ch.correctTokens || []).join(" ")], { ...base, lead: "Traduce esta oración" });
     case "listenTap":
-      return bank(options.map((o) => o.t), [ch.prompt, (ch.correctTokens || []).join(" ")], { src, q: "", audio: ch.tts, slow: ch.slowTts || null, listen: true, lead: "Escucha y arma lo que oyes", sub: ch.solutionTranslation || "" });
+      return bank(options, [ch.prompt, (ch.correctTokens || []).join(" ")], { src, q: "", audio: ch.tts, slow: ch.slowTts || null, listen: true, lead: "Escucha y arma lo que oyes", sub: ch.solutionTranslation || "" });
     case "gapFill": case "form":
       return choice(options, ch.correctIndex, { src, audio: null, q: ch.displayTokens ? blanks(ch.displayTokens) : (ch.promptPieces || []).join("____"), sub: ch.solutionTranslation || "", lead: "Completa la oración" });
     case "dialogue":
@@ -70,7 +71,23 @@ export function fromStory(raw) {
   return items;
 }
 
-// Escucha de la unidad: con las frases de su guía, que traen audio y traducción. Alterna armar lo que se oye y elegir qué significa.
+// Un episodio de radio: tramos del programa (kind "air": solo se oyen) y preguntas entre uno y otro.
+const orders = (list) => (list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.filter((_, k) => k !== i)).map((rest) => [x, ...rest])));
+export function fromRadio(elements) {
+  return elements.map((e, src) => {
+    if (e.type === "audio") return { kind: "air", src, q: "", audio: null, show: e.audioUrl, secs: Math.round(e.durationMillis / 1000), listen: true, lead: { intro: "¡Empieza el programa!", outro: "Hasta la próxima" }[e.audioType] || "Sigue el programa" };
+    const base = { src, q: e.prompt || "", audio: e.audioUrl || null }, plain = (list) => list.map((t) => ({ t, a: null }));
+    switch (e.challengeType) {
+      case "listenMatch": return match(e.pairs.map((p) => [p.learningWord, p.translation, p.tts]), { src, q: "", lead: "Vas a oír estas palabras" });
+      case "binary": case "binaryComprehension": return choice(plain(/\?\s*$/.test(base.q) ? ["Sí", "No"] : ["Verdadero", "Falso"]), e.isTrue ? 0 : 1, { ...base, lead: "¿Qué dijeron?" });
+      case "select": return choice(plain(e.choices), e.correctIndex, { ...base, lead: "¿Qué entendiste?" });
+      case "listenRecognize": return bank(plain(e.choices), orders(e.correctIndices.map((i) => e.choices[i])).map((w) => w.join(" ")), { ...base, q: "", listen: true, lead: base.q });
+      default: return null; // las de imágenes vienen en SVG y Kino no lo dibuja
+    }
+  }).filter(Boolean);
+}
+
+// Escucha de la unidad, si el episodio de radio no llega: con las frases de su guía, que traen audio y traducción. Alterna armar lo que se oye y elegir qué significa.
 export function fromGuide(entries) {
   const phrases = entries.filter((x) => x.audio && x.sub), words = (p) => p.text.split(/\s+/).filter(Boolean);
   return phrases.map((p, src) => {
